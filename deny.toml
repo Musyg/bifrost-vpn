@@ -118,9 +118,38 @@ unused-ignored-advisory = "deny"
 # demande encore `nix` 0.25. Une correction amont est en preparation; a sa
 # publication, `unused-ignored-advisory` fera rougir cette ligne et l'entree
 # tombera des trois listes (ici, `fuzz/deny.toml` et `.cargo/audit.toml`).
+#
+# RUSTSEC-2026-0620, publie le 29 novembre 2026: bogue arithmetique de la
+# multiplication scalaire du backend AVX-512 de `curve25519-dalek`, x86_64
+# seulement. Les backends serial, fiat et simd (AVX2) ne sont pas touches.
+# Corrige en 5.1.0 seulement: aucune 4.x corrigee n'existe.
+#
+# L'arbre porte deux versions. La 5.x, sous `x25519-dalek` 3 (age, hpke), est
+# montee a 5.1.0 dans ce commit et sort de l'avis. Reste la 4.1.3, sous
+# `x25519-dalek` 2.0.1, sous `wireguard-control` 2.0.0, derniere version
+# publiee, qui exige `x25519-dalek` ^2 et donc `curve25519-dalek` ^4.
+#
+# Trois faits qui portent la decision, verifies le 7 decembre 2026:
+#
+# 1. En 4.0.0 a 4.1.3, l'avis dit que le backend AVX-512 n'est choisi qu'a
+#    l'execution ET seulement si la construction est faite en nightly
+#    (`build.rs` emet `cfg(nightly)`). La chaine des binaires livres est
+#    epinglee en stable 1.98.0 par `rust-toolchain.toml`. L'avis cite
+#    lui-meme "compiler en stable" comme parade pour cette plage.
+# 2. Le seul usage est `wireguard-control::Key::get_public`, soit
+#    `PublicKey::from(&StaticSecret)`, soit `EdwardsPoint::mul_base_clamped`:
+#    une multiplication sur le point de BASE fixe. L'avis vise la
+#    multiplication sur un point choisi par un attaquant.
+# 3. Le harnais `fuzz/` est construit en nightly datee: le backend y est
+#    atteignable sur un processeur AVX-512, mais ce binaire n'est pas livre.
+#
+# Ce qu'il faudrait pour retirer l'entree: un `wireguard-control` qui passe a
+# `x25519-dalek` 3. A ce moment `unused-ignored-advisory` fera rougir cette
+# ligne et l'entree tombera des trois listes.
 ignore = [
     { id = "RUSTSEC-2024-0436", reason = "paste archive, proc-macro donc absent du binaire livre, transitif sous wireguard-control, aucune version corrigee" },
     { id = "RUSTSEC-2026-0441", reason = "pin-utils non maintenu, trois macro_rules sans fonction, transitif sous nix 0.25 et wireguard-control, Linux seulement, aucune version corrigee, releve le 2026-11-10" },
+    { id = "RUSTSEC-2026-0620", reason = "curve25519-dalek 4.1.3, bogue du backend AVX-512 seul; en 4.x ce backend ne se construit qu en nightly et la chaine livree est la stable 1.98.0; seul usage la cle publique de wireguard-control 2.0.0, sur le point de base fixe; aucune version 4.x corrigee, releve le 2026-12-07" },
 ]
 
 [licenses]

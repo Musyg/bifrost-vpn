@@ -23,11 +23,15 @@ yanked = "deny"
 unmaintained = "all"
 unsound = "all"
 unused-ignored-advisory = "deny"
-# Les memes avis qu'a la racine: `paste` et `pin-utils` arrivent ici par la
-# meme pile netlink, sous `bifrost-daemon`.
+# Les memes avis qu'a la racine: `paste`, `pin-utils` et `curve25519-dalek`
+# 4.1.3 arrivent ici par la meme pile `wireguard-control`, sous
+# `bifrost-daemon`. Pour le dernier, ce harnais est construit en nightly
+# datee, donc le backend AVX-512 y est atteignable; il n'est pas livre, et le
+# raisonnement complet vit dans `deny.toml` a la racine.
 ignore = [
     { id = "RUSTSEC-2024-0436", reason = "paste archive, proc-macro donc absent du binaire livre, transitif sous wireguard-control, aucune version corrigee" },
     { id = "RUSTSEC-2026-0441", reason = "pin-utils non maintenu, trois macro_rules sans fonction, transitif sous nix 0.25 et wireguard-control, Linux seulement, aucune version corrigee, releve le 2026-11-10" },
+    { id = "RUSTSEC-2026-0620", reason = "curve25519-dalek 4.1.3, bogue du backend AVX-512 seul; en 4.x ce backend ne se construit qu en nightly et la chaine livree est la stable 1.98.0; seul usage la cle publique de wireguard-control 2.0.0, sur le point de base fixe; aucune version 4.x corrigee, releve le 2026-12-07" },
 ]
 
 [licenses]

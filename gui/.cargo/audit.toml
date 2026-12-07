@@ -6,10 +6,14 @@
 #
 # `crates/bifrost-evasion/tests/avis_ignores.rs` compare cette liste a celle de
 # `gui/deny.toml` et tombe si elles divergent. Ne rien ajouter ici sans
-# l'ajouter aussi la-bas, ou la recette dira pourquoi.
+# l'ajouter aussi la-bas, ou la recette dira pourquoi. Seule exception:
+# un avis dont le crate est verrouille sans etre construit, que cargo-deny ne
+# voit pas et refuse d'ignorer. Il n'est ignore qu'ici, nomme dans
+# `AUDIT_SEULEMENT` de la meme recette, son raisonnement en commentaire dans
+# `gui/deny.toml`. Depuis le 2026-12-07: RUSTSEC-2026-0543 (chrono).
 #
 # Le RAISONNEMENT (faits releves, date) vit dans `gui/deny.toml`, a cote de
 # chaque entree: cargo-audit n'a pas de champ `reason`.
 
 [advisories]
-ignore = ["RUSTSEC-2024-0370", "RUSTSEC-2024-0429"]
+ignore = ["RUSTSEC-2024-0370", "RUSTSEC-2024-0429", "RUSTSEC-2026-0543"]
