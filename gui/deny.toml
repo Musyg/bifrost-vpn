@@ -69,6 +69,30 @@ unused-ignored-advisory = "deny"
 # de cette recette dans `audit_planifie.rs`). glib est absent de l'arbre
 # Windows, et la coquille est un processus non privilegie: elle refuse de
 # demarrer elevee. Retirer cette entree fait rougir le job des dependances.
+#
+# RUSTSEC-2026-0543, chrono non maintenu (INFO, publie le 17 novembre 2026,
+# jour ou l'audit planifie a rougi), n'est PAS dans cette liste, et c'est
+# voulu: il n'est ignore que par cargo-audit, dans `gui/.cargo/audit.toml`.
+# Faits releves le 2026-12-07:
+#
+# 1. chrono 0.4.45 est dans `gui/Cargo.lock` mais n'est pas construit.
+#    `serde_with` 3.23.0, sous `tauri-utils` 2.10.2, le declare optionnel et
+#    ne l'active que par des features faibles (`chrono_0_4?/std`); aucune
+#    feature `chrono` n'est activee (`cargo metadata`: alloc, default, macros,
+#    std). Cargo verrouille quand meme les dependances optionnelles nommees
+#    par une feature faible. `cargo tree -i chrono --target all -e all` ne le
+#    trouve pas.
+# 2. cargo-audit lit le verrou, donc le voit; cargo-deny lit le graphe
+#    resolu, donc ne le voit pas. Ajoute ici, l'entree rend
+#    `advisory-not-detected` sous `unused-ignored-advisory = "deny"`
+#    (essaye le 2026-12-07).
+# 3. C'est cargo-deny qui garde le cas ou chrono serait un jour construit:
+#    avec `unmaintained = "all"` il rougirait sur cet avis, puisqu'il n'est
+#    pas ignore ici.
+#
+# `crates/bifrost-evasion/tests/avis_ignores.rs` nomme cette exception dans
+# `AUDIT_SEULEMENT`, avec sa raison datee, et la fait tomber si chrono quitte
+# le verrou.
 ignore = [
     { id = "RUSTSEC-2024-0370", reason = "2026-10-17: proc-macro-error 1.0.4 non maintenu, aucune version corrigee; tire seulement par deux proc-macros de gtk-rs 0.18 (glib-macros, gtk3-macros), donc execute a la construction et absent du binaire livre; Linux seulement" },
     { id = "RUSTSEC-2024-0429", reason = "2026-10-17: glib 0.18.5 unsound (VariantStrIter, corrige en 0.20.0); tauri 2.12.4 epingle toujours gtk-rs 0.18 (exige gtk ^0.18); aucun appel a VariantStrIter dans nos sources; Linux seulement; processus non privilegie" },

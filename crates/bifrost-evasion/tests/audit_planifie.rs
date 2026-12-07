@@ -133,7 +133,8 @@
 //!    `db-path`, `git-fetch-with-cli`, `maximum-db-staleness`). Fige par
 //!    decision du 15/10/2026; la recette lit ces deux fichiers, elle ne les
 //!    change pas. Seule la liste des avis ignores bouge, avec la constante et
-//!    dans le meme commit: RUSTSEC-2026-0441 s'y est ajoute le 10/11/2026.
+//!    dans le meme commit: RUSTSEC-2026-0441 s'y est ajoute le 10/11/2026,
+//!    RUSTSEC-2026-0620 le 07/12/2026.
 //!    La section `[advisories]` de `gui/deny.toml` est figee de la meme
 //!    facon, sous les memes regles, a `ADVISORIES_DE_LA_COQUILLE`:
 //!    les cinq reglages de la racine, puis la liste des avis que la coquille
@@ -285,11 +286,12 @@ const CONFIG_DENY_FUZZ: &str = "fuzz/deny.toml";
 
 /// Les lignes actives (ni vides, ni commentaires) de `[advisories]` dans
 /// `deny.toml` et dans `fuzz/deny.toml` a `69d846f`: les memes dans les deux,
-/// figees (regle 9). Une seule entree s'y est ajoutee depuis, le 10/11/2026:
-/// RUSTSEC-2026-0441 (`pin-utils`), dans le meme commit que les deux fichiers.
+/// figees (regle 9). Deux entrees s'y sont ajoutees depuis, chacune dans le
+/// meme commit que les deux fichiers: RUSTSEC-2026-0441 (`pin-utils`) le
+/// 10/11/2026, RUSTSEC-2026-0620 (`curve25519-dalek` 4.1.3) le 07/12/2026.
 /// Comme pour la coquille, changer la liste des avis ignores, c'est changer
 /// cette constante dans le meme commit.
-const ADVISORIES_A_69D846F: [&str; 9] = [
+const ADVISORIES_A_69D846F: [&str; 10] = [
     "db-urls = [\"https://github.com/rustsec/advisory-db\"]",
     "yanked = \"deny\"",
     "unmaintained = \"all\"",
@@ -301,6 +303,10 @@ const ADVISORIES_A_69D846F: [&str; 9] = [
     "    { id = \"RUSTSEC-2026-0441\", reason = \"pin-utils non maintenu, trois macro_rules \
      sans fonction, transitif sous nix 0.25 et wireguard-control, Linux seulement, aucune \
      version corrigee, releve le 2026-11-10\" },",
+    "    { id = \"RUSTSEC-2026-0620\", reason = \"curve25519-dalek 4.1.3, bogue du backend \
+     AVX-512 seul; en 4.x ce backend ne se construit qu en nightly et la chaine livree est la \
+     stable 1.98.0; seul usage la cle publique de wireguard-control 2.0.0, sur le point de base \
+     fixe; aucune version 4.x corrigee, releve le 2026-12-07\" },",
     "]",
 ];
 

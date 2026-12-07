@@ -34,6 +34,14 @@
 //! paire portent le meme ensemble d'identifiants, et que les deux `deny.toml`
 //! portent les deux cles de reglage ci-dessous.
 //!
+//! # Une exception nommee: `AUDIT_SEULEMENT`
+//!
+//! Depuis le 2026-12-07, un avis peut n'etre ignore que du cote cargo-audit,
+//! quand son crate est verrouille sans etre construit: cargo-deny ne le voit
+//! pas et refuserait l'ignore. Chaque cas est nomme dans `AUDIT_SEULEMENT`,
+//! avec sa raison datee, et quatre recettes le tiennent: present cote audit,
+//! absent cote deny, crate encore au verrou, raison datee.
+//!
 //! # Deux cles de reglage, dans les deux `deny.toml`
 //!
 //! `unsound = "all"` et `unused-ignored-advisory = "deny"`, depuis le
@@ -53,6 +61,54 @@ const PAIRES: [(&str, &str); 2] = [
     ("deny.toml", ".cargo/audit.toml"),
     ("gui/deny.toml", "gui/.cargo/audit.toml"),
 ];
+
+/// Un avis que SEUL cargo-audit ignore, parce que cargo-deny ne le voit pas.
+///
+/// cargo-audit lit le verrou; cargo-deny lit le graphe resolu. Un crate que
+/// Cargo verrouille sans le construire (dependance optionnelle nommee par une
+/// feature faible `dep?/feature`) n'existe que pour le premier. L'ignorer des
+/// deux cotes est impossible: cargo-deny rend `advisory-not-detected` sous
+/// `unused-ignored-advisory = "deny"`. L'exception est donc nommee ici, une
+/// par une, au lieu d'assouplir la concordance pour tous.
+///
+/// cargo-audit n'a pas d'equivalent de `unused-ignored-advisory`: c'est la
+/// recette `chaque_exception_audit_seulement_a_encore_son_crate_au_verrou` qui
+/// fait tomber l'entree le jour ou le crate quitte le verrou. Le jour ou il
+/// serait construit, c'est cargo-deny qui rougit, puisqu'il ne l'ignore pas.
+struct AuditSeulement {
+    /// Le fichier cargo-audit qui l'ignore.
+    audit: &'static str,
+    /// Le fichier cargo-deny de la meme paire, qui ne doit PAS l'ignorer.
+    deny: &'static str,
+    /// Le verrou ou le crate doit encore figurer.
+    verrou: &'static str,
+    avis: &'static str,
+    /// Le nom du crate tel qu'ecrit dans le verrou (`name = "..."`).
+    paquet: &'static str,
+    /// Les faits qui portent l'exception, dates.
+    raison: &'static str,
+}
+
+const AUDIT_SEULEMENT: [AuditSeulement; 1] = [AuditSeulement {
+    audit: "gui/.cargo/audit.toml",
+    deny: "gui/deny.toml",
+    verrou: "gui/Cargo.lock",
+    avis: "RUSTSEC-2026-0543",
+    paquet: "chrono",
+    raison: "2026-12-07: chrono 0.4.45 non maintenu, verrouille mais non construit; \
+             serde_with 3.23.0 (sous tauri-utils 2.10.2) ne le nomme que par des \
+             features faibles, aucune feature chrono activee; cargo tree -i chrono ne le \
+             trouve pas; cargo-deny ne le voit donc pas et rougirait s'il etait construit",
+}];
+
+/// Les avis d'un fichier cargo-audit qui sont des exceptions `AUDIT_SEULEMENT`.
+fn exceptions_de(fichier_audit: &str) -> BTreeSet<String> {
+    AUDIT_SEULEMENT
+        .iter()
+        .filter(|e| e.audit == fichier_audit)
+        .map(|e| e.avis.to_owned())
+        .collect()
+}
 
 fn racine() -> PathBuf {
     // `CARGO_MANIFEST_DIR` pointe sur crates/bifrost-evasion; la racine de
@@ -151,16 +207,97 @@ fn verifier_concordance(fichier_deny: &str, fichier_audit: &str) {
     let audit = lire(fichier_audit);
 
     let cote_deny = avis_actifs(&deny);
-    let cote_audit = avis_actifs(&audit);
+    // Les exceptions `AUDIT_SEULEMENT` sont retirees du seul cote audit, et
+    // seulement si elles y sont: les recettes dediees ci-dessous exigent
+    // qu'elles y soient et qu'elles soient absentes du cote deny. Les retirer
+    // des deux cotes ferait passer un avis ignore par erreur dans `deny.toml`.
+    let exceptions = exceptions_de(fichier_audit);
+    let cote_audit: BTreeSet<String> = avis_actifs(&audit)
+        .difference(&exceptions)
+        .cloned()
+        .collect();
 
     assert_eq!(
         cote_deny, cote_audit,
-        "{fichier_deny} et {fichier_audit} n'ignorent pas les memes avis.\n\
+        "{fichier_deny} et {fichier_audit} n'ignorent pas les memes avis \
+         (hors exceptions AUDIT_SEULEMENT {exceptions:?}).\n\
          cargo-deny: {cote_deny:?}\n\
          cargo-audit: {cote_audit:?}\n\
          Un avis ignore d'un seul cote laisse la CI verte pendant qu'un des \
          deux outils le signale et que l'autre le tait."
     );
+}
+
+/// Chaque exception `AUDIT_SEULEMENT` est bien ignoree par cargo-audit. Sans
+/// elle, l'entree de la constante serait morte et ne dirait plus rien.
+#[test]
+fn chaque_exception_audit_seulement_est_ignoree_par_cargo_audit() {
+    for e in &AUDIT_SEULEMENT {
+        assert!(
+            PAIRES.contains(&(e.deny, e.audit)),
+            "AUDIT_SEULEMENT: ({}, {}) n'est pas une paire gardee",
+            e.deny,
+            e.audit
+        );
+        assert!(
+            avis_actifs(&lire(e.audit)).contains(e.avis),
+            "{}: l'exception AUDIT_SEULEMENT {} n'y est pas ignoree; retirer \
+             l'entree de la constante",
+            e.audit,
+            e.avis
+        );
+    }
+}
+
+/// Et elle n'est PAS ignoree par cargo-deny. C'est ce qui garde le cas ou le
+/// crate serait un jour construit: cargo-deny le verrait et rougirait.
+#[test]
+fn chaque_exception_audit_seulement_reste_visible_de_cargo_deny() {
+    for e in &AUDIT_SEULEMENT {
+        assert!(
+            !avis_actifs(&lire(e.deny)).contains(e.avis),
+            "{}: {} y est ignore, alors qu'il est declare AUDIT_SEULEMENT; \
+             cargo-deny ne doit pas le taire",
+            e.deny,
+            e.avis
+        );
+    }
+}
+
+/// Le crate est encore dans le verrou. cargo-audit ne signale pas un ignore
+/// perime: sans cette recette, l'exception survivrait au crate.
+#[test]
+fn chaque_exception_audit_seulement_a_encore_son_crate_au_verrou() {
+    for e in &AUDIT_SEULEMENT {
+        let ligne = format!("name = \"{}\"", e.paquet);
+        assert!(
+            lire(e.verrou).lines().any(|l| l.trim() == ligne),
+            "{}: `{}` n'y est plus; l'exception AUDIT_SEULEMENT {} est perimee, \
+             la retirer de {} et de la constante",
+            e.verrou,
+            e.paquet,
+            e.avis,
+            e.audit
+        );
+    }
+}
+
+/// Une raison non vide et datee, comme pour les ignores de la coquille.
+#[test]
+fn chaque_exception_audit_seulement_porte_une_raison_datee() {
+    for e in &AUDIT_SEULEMENT {
+        assert!(
+            e.raison.starts_with("2026-"),
+            "AUDIT_SEULEMENT {}: la raison doit commencer par sa date 2026-: {:?}",
+            e.avis,
+            e.raison
+        );
+        assert!(
+            e.raison.len() > "2026-12-07: ".len(),
+            "AUDIT_SEULEMENT {}: raison vide apres la date",
+            e.avis
+        );
+    }
 }
 
 #[test]
@@ -253,9 +390,9 @@ fn les_commentaires_ne_comptent_pas() {
     );
     assert_eq!(
         avis_actifs(&deny).len(),
-        2,
-        "deux avis sont ignores depuis le 10/11/2026 (paste et pin-utils), chacun \
-         sur une ligne active"
+        3,
+        "trois avis sont ignores depuis le 07/12/2026 (paste, pin-utils et \
+         curve25519-dalek 4.1.3), chacun sur une ligne active"
     );
 }
 

@@ -1,5 +1,61 @@
 # Etat de Bifrost
 
+## Maintenance des audits du 7 decembre 2026
+
+L'audit planifie est rouge depuis le 17 novembre 2026, sans changement de
+code: la base RustSec a recu de nouveaux avis, et le juge `cargo audit` de la
+racine, premier du job, masquait ceux des etapes suivantes. Releve le
+07/12/2026 sur le run 47861672081 puis rejoue dans un conteneur Linux jetable.
+
+Montees de version, aucun Cargo.toml ne change (`cargo update -p`):
+
+- racine et `fuzz/`: serde_json 1.0.151 vers 1.0.157 (RUSTSEC-2026-0649 et
+  -0650), etherparse 0.20.3 vers 0.20.4 (RUSTSEC-2026-0596),
+  curve25519-dalek 5.0.0 vers 5.1.0 (RUSTSEC-2026-0620), pin-project-lite
+  0.2.17, retiree du registre, vers 0.2.19;
+- `gui/`: serde_json et pin-project-lite de meme, cookie 0.18.2 vers 0.18.3
+  (RUSTSEC-2026-0594), url 2.5.8 vers 2.5.9 (RUSTSEC-2026-0592), qui tire
+  form_urlencoded 1.2.3.
+
+Les exemptions cargo-vet suivent a la version exacte, au meme critere
+safe-to-deploy, comme pour rustls le 14/10/2026.
+
+Deux avis restent sans version corrigee atteignable:
+
+- RUSTSEC-2026-0620 sur curve25519-dalek 4.1.3, impose par
+  `wireguard-control` 2.0.0 (derniere version) via `x25519-dalek` 2. Ignore
+  nommement dans `deny.toml`, `fuzz/deny.toml` et `.cargo/audit.toml`, le
+  raisonnement date dans `deny.toml`: en 4.x le backend AVX-512 fautif ne se
+  construit qu'en nightly, la chaine livree est la stable 1.98.0, et le seul
+  usage est la cle publique sur le point de base fixe. Le harnais de fuzzing,
+  en nightly, n'est pas livre.
+- RUSTSEC-2026-0543, chrono non maintenu, dans `gui/Cargo.lock` mais non
+  construit: dependance optionnelle de serde_with nommee par une feature
+  faible, que Cargo verrouille sans l'activer. cargo-audit le voit, cargo-deny
+  non, et refuse de l'ignorer (`advisory-not-detected`). Il n'est donc ignore
+  que dans `gui/.cargo/audit.toml`, comme exception nommee `AUDIT_SEULEMENT`
+  dans `avis_ignores.rs`, avec quatre recettes: presente cote audit, absente
+  cote deny, crate encore au verrou, raison datee. S'il etait un jour
+  construit, cargo-deny rougirait.
+
+`audit_planifie.rs` porte la nouvelle entree de la racine dans sa constante,
+dans le meme commit.
+
+Mesures dans un conteneur Linux jetable, cargo-audit 0.23.0, cargo-deny
+0.22.3, cargo-vet 0.10.2: avant la tranche, `cargo audit -D warnings` a la
+racine rendait cinq avis et une version retiree. Apres: `cargo audit -D
+warnings` et `cargo deny check` a la racine, `cargo deny check` dans `fuzz/`,
+`cargo audit -D warnings` et `cargo deny check` dans `gui/`, `cargo vet
+--locked` aux deux endroits passent, et cargo-vet ne reecrit pas
+`supply-chain/`. `cargo fmt --all --check` et `cargo clippy --workspace
+--all-targets -- -D warnings` passent, ainsi que les recettes `avis_ignores`,
+`audit_planifie`, `sources_ascii`, `caracteres_de_controle` et
+`revisions_amont`. Falsifie: 0543 retire de `gui/.cargo/audit.toml`, 0543
+ajoute a `gui/deny.toml`, chrono renomme dans `gui/Cargo.lock`, 0620 retire
+de `.cargo/audit.toml` rendent `avis_ignores` rouge; la raison de 0620
+changee dans `deny.toml`, ou l'entree retiree de `fuzz/deny.toml`, rendent
+`audit_planifie` rouge; restaures, ils repassent.
+
 ## Maintenance des audits du 10 novembre 2026
 
 L'audit planifie est rouge depuis le 5 novembre 2026 (dernier run
