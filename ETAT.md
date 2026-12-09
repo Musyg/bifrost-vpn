@@ -1,5 +1,31 @@
 # Etat de Bifrost
 
+## Maintenance des audits du 9 decembre 2026
+
+L'audit planifie du 09/12/2026 est rouge sur un commit inchange (vert la
+veille): serde, serde_core et serde_derive 1.0.229 ont ete retires du
+registre, et `cargo audit -D warnings` refuse une version retiree. Aucun avis
+RustSec ne les vise, et le retrait ne porte pas de message. La 1.0.230 est
+publiee depuis le 08/12/2026.
+
+Montee par `cargo update -p serde@1.0.229 -p serde_core@1.0.229 -p
+serde_derive@1.0.229`, aucun Cargo.toml ne change, dans les trois verrous
+(racine, `fuzz/`, `gui/`). Les exemptions cargo-vet de ces trois crates
+suivent a la version exacte, dans `supply-chain/` et `gui/supply-chain/`. Dans
+`gui/Cargo.lock`, le resolveur deplace aussi une arete sans changer de
+version: `cssparser-macros` 0.7.1, qui accepte syn de 2 a 3, passe de syn
+3.0.3 a syn 2.0.119. serde_derive 1.0.230 reste sur syn 3. Le verrou est garde
+tel que Cargo le produit; `cargo build --locked -p cssparser-macros` passe
+dans `gui/` contre syn 2.0.119.
+
+Mesures dans un conteneur Linux jetable, cargo-audit 0.23.0, cargo-deny
+0.22.3, cargo-vet 0.10.2: avant la tranche, `cargo audit -D warnings` a la
+racine rendait trois versions retirees. Apres: tous les juges du job
+dependances (racine, `fuzz/`, `gui/`) et `cargo vet --locked` aux deux
+endroits, sans reecriture, passent. `cargo clippy --workspace --all-targets --
+-D warnings` passe, ainsi que les recettes `avis_ignores`, `audit_planifie`,
+`revisions_amont` et `caracteres_de_controle`.
+
 ## Maintenance des audits du 7 decembre 2026
 
 L'audit planifie est rouge depuis le 17 novembre 2026, sans changement de
