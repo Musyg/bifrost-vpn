@@ -1,5 +1,28 @@
 # Etat de Bifrost
 
+## Maintenance des audits du 11 decembre 2026
+
+L'audit planifie du 10/12/2026 est rouge sur un commit inchange (vert la
+veille): RUSTSEC-2026-0662 vise p521 0.14.0 (fuite possible de la cle privee
+par les API de signature sur condensat ou prehash), et la 0.14.0 est retiree
+du registre. Correctif publie: p521 0.14.1. p521 n'arrive que par `hpke`, sous
+`age` et `bifrost-amorce`, qui ne s'en sert que pour l'echange de cle HPKE:
+l'avis vise les API de signature, que HPKE n'emploie pas. Mais `cargo audit -D
+warnings` refuse l'avis et la version retiree.
+
+Montee par `cargo update -p p521 --precise 0.14.1`, aucun Cargo.toml ne
+change, dans les deux verrous qui la portent (racine et `fuzz/`; `gui/` ne l'a
+pas). Aucune dependance de p521 ne bouge. L'exemption cargo-vet de p521 suit a
+la version exacte dans `supply-chain/config.toml`.
+
+Mesures dans un conteneur Linux jetable, cargo-audit 0.22.2, cargo-deny
+0.20.2, cargo-vet 0.10.2 (les versions epinglees par la CI): avant la tranche,
+`cargo audit -D warnings` a la racine rendait l'avis et la version retiree.
+Apres: les juges du job dependances (racine, `fuzz/`, `gui/`) et `cargo vet
+--locked` aux deux endroits passent. `cargo check --locked -p bifrost-amorce`
+passe, ainsi que les recettes `avis_ignores`, `audit_planifie` et
+`caracteres_de_controle`.
+
 ## Maintenance des audits du 9 decembre 2026
 
 L'audit planifie du 09/12/2026 est rouge sur un commit inchange (vert la
