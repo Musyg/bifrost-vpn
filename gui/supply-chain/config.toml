@@ -353,7 +353,7 @@ version = "0.3.7"
 criteria = "safe-to-deploy"
 
 [[exemptions.field-offset]]
-version = "0.3.6"
+version = "0.3.8"
 criteria = "safe-to-deploy"
 
 [[exemptions.find-msvc-tools]]
@@ -1209,7 +1209,7 @@ version = "6.2.2"
 criteria = "safe-to-deploy"
 
 [[exemptions.tao]]
-version = "0.37.1"
+version = "0.37.3"
 criteria = "safe-to-deploy"
 
 [[exemptions.tao-macros]]

@@ -361,7 +361,7 @@ version = "0.3.14"
 criteria = "safe-to-deploy"
 
 [[exemptions.etherparse]]
-version = "0.20.4"
+version = "0.20.5"
 criteria = "safe-to-deploy"
 
 [[exemptions.ff]]
