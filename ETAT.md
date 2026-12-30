@@ -1,5 +1,44 @@
 # Etat de Bifrost
 
+## Maintenance des audits du 29 decembre 2026
+
+L'audit planifie est rouge chaque jour depuis le 23/12/2026 sur un commit
+inchange (vert le 22). Trois causes, dont une seule visible a la fois, parce
+que le job s'arrete au premier juge rouge:
+
+- tao 0.37.1 (`gui/`), RUSTSEC-2026-0717, unsound: pointeur nul sous Linux et
+  BSD quand aucun affichage X11 ne s'ouvre. Vu le 23/12 (run 51324197086),
+  masque ensuite par le juge de la racine. Corrige en 0.37.2.
+- etherparse 0.20.4 (racine et `fuzz/`), RUSTSEC-2026-0721 (octets non
+  initialises au reassemblage de fragments IP) et RUSTSEC-2026-0720
+  (`ArpPacket::read`). Rouge depuis le 24/12 (run 51579289599). Corrige en
+  0.20.5. etherparse n'arrive que par `ipstack` 1.0.1, sous `bifrost-daemon`:
+  ses sources n'appellent ni `IpDefragBuf`, ni `IpDefragPool`, ni `ArpPacket`,
+  et les notres n'appellent pas etherparse. Les chemins vises ne sont pas
+  atteints.
+- field-offset 0.3.6 (`gui/`, sous gtk 0.18.2), retiree du registre, jamais
+  affichee par la CI: trouvee en rejouant tous les juges. La 0.3.8 est la
+  seule version recente non retiree.
+
+Montees par `cargo update -p <crate> --precise`: etherparse 0.20.5, tao 0.37.3,
+field-offset 0.3.8. Aucun Cargo.toml ne change. Les exemptions cargo-vet
+suivent a la version exacte, dans `supply-chain/` et `gui/supply-chain/`: ce
+sont des exemptions, pas des audits, ces trois versions n'ont pas ete lues.
+Dans `gui/Cargo.lock`, le resolveur deplacait aussi trois aretes Windows
+(dirs-sys, errno et winapi-util, de windows-sys 0.61.2 a 0.59.0) sans rapport
+avec la tranche: elles sont remises a 0.61.2, et `--locked` accepte le verrou.
+
+Mesures dans un conteneur Linux jetable, cargo-audit 0.22.2, cargo-deny
+0.20.2, cargo-vet 0.10.2 (les versions epinglees par la CI): apres la tranche,
+tous les juges du job dependances (racine, `fuzz/`, `gui/`) et `cargo vet
+--locked` aux deux endroits passent. fmt et clippy passent, racine et `gui/`;
+la coquille compile et ses 11 recettes passent. `recettes-strict.sh`, sous un
+compte sans privilege, rend le meme compte avant et apres: 1877 reelles, 31
+abstentions, les memes 4 rouges d'environnement (espace de noms reseau et
+boucle IPv6 absents de ce conteneur). Pour Windows, seulement `cargo check
+--target x86_64-pc-windows-msvc` sur `gui/`, qui passe: ni edition de liens, ni
+recette, ni execution sur une machine Windows.
+
 ## Maintenance des audits du 11 decembre 2026
 
 L'audit planifie du 10/12/2026 est rouge sur un commit inchange (vert la
